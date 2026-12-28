@@ -523,7 +523,7 @@
       <div class="auth-icon">₹</div>
       <div>
         <h1>Monthly Investment & Expense Tracker</h1>
-        <p style="margin-top:6px;">Sign in with your Google account to access your 2026–2029 dashboard and Supabase sync.</p>
+        <p style="margin-top:6px;">Sign in with your Google account to access your private 2026–2029 dashboard and Supabase sync.</p>
       </div>
 
       <button id="googleLoginBtn" class="google-btn" type="button">
@@ -776,7 +776,7 @@
       console.warn("Supabase init failed:", e);
     }
 
-    // --- Auth UI Helpers ---
+    // --- Auth State ---
     const authScreen = document.getElementById("authScreen");
     const appContainer = document.getElementById("appContainer");
     const googleLoginBtn = document.getElementById("googleLoginBtn");
@@ -785,7 +785,12 @@
     const userChip = document.getElementById("userChip");
     const userAvatar = document.getElementById("userAvatar");
     const userEmail = document.getElementById("userEmail");
-    let appBooted = false;
+
+    let currentUserId = null;
+    let currentMonthKey = "2026-12";
+    let billFilter = "all";
+    let chartInstance = null;
+    let syncTimer = null;
 
     function showAuthError(msg) {
       authError.textContent = msg;
@@ -798,6 +803,9 @@
     }
 
     function showLoginScreen() {
+      clearTimeout(syncTimer);
+      currentUserId = null;
+      state = defaultState();
       appContainer.classList.add("hidden");
       authScreen.classList.remove("hidden");
       userChip.classList.add("hidden");
@@ -806,23 +814,26 @@
     }
 
     function showAppForUser(user) {
+      if (!user || !user.id) {
+        showLoginScreen();
+        return;
+      }
+      const userChanged = currentUserId !== user.id;
+      currentUserId = user.id;
+
       authScreen.classList.add("hidden");
       appContainer.classList.remove("hidden");
-      if (user) {
-        userEmail.textContent = user.email || "Google User";
-        if (user.user_metadata && user.user_metadata.avatar_url) {
-          userAvatar.src = user.user_metadata.avatar_url;
-          userAvatar.style.display = "block";
-        } else {
-          userAvatar.style.display = "none";
-        }
-        userChip.classList.remove("hidden");
-      }
-      if (!appBooted) {
-        appBooted = true;
-        switchMonth(currentMonthKey);
+      userEmail.textContent = user.email || "Google User";
+      if (user.user_metadata && user.user_metadata.avatar_url) {
+        userAvatar.src = user.user_metadata.avatar_url;
+        userAvatar.style.display = "block";
       } else {
-        pullFromSupabase(currentMonthKey);
+        userAvatar.style.display = "none";
+      }
+      userChip.classList.remove("hidden");
+
+      if (userChanged) {
+        switchMonth(currentMonthKey);
       }
     }
 
@@ -853,6 +864,7 @@
 
     document.getElementById("signOutBtn").addEventListener("click", async () => {
       if (!sb) return;
+      clearTimeout(syncTimer);
       await sb.auth.signOut();
       showLoginScreen();
     });
@@ -868,11 +880,6 @@
         });
       }
     }
-
-    let currentMonthKey = "2026-12";
-    let billFilter = "all";
-    let chartInstance = null;
-    let syncTimer = null;
 
     const uid = () => Math.random().toString(36).slice(2, 9);
     const fmt = (n) => "₹" + Math.round(Number(n) || 0).toLocaleString("en-IN");
@@ -916,8 +923,8 @@
 
     let state = defaultState();
 
-    // --- Storage & Supabase Sync ---
-    const lsKey = (k) => `fin_tracker_v2_${k}`;
+    // --- User-Scoped Storage & Supabase Sync ---
+    const lsKey = (monthKey) => `fin_tracker_v2_${currentUserId || "anon"}_${monthKey}`;
 
     function setSyncBadge(mode, text) {
       const badge = document.getElementById("syncBadge");
@@ -927,6 +934,7 @@
     }
 
     function loadLocal(monthKey) {
+      if (!currentUserId) return defaultState();
       try {
         const raw = localStorage.getItem(lsKey(monthKey));
         if (raw) {
@@ -938,20 +946,24 @@
     }
 
     function saveLocal(monthKey, data) {
+      if (!currentUserId) return;
       localStorage.setItem(lsKey(monthKey), JSON.stringify(data));
     }
 
     async function pullFromSupabase(monthKey) {
-      if (!sb) { setSyncBadge("local", "Local Only"); return; }
+      if (!sb || !currentUserId) { setSyncBadge("local", "Local Only"); return; }
+      const requestUserId = currentUserId;
       setSyncBadge("syncing", "Syncing…");
       try {
         const { data, error } = await sb
           .from("monthly_plans")
           .select("data, updated_at")
+          .eq("user_id", requestUserId)
           .eq("month_key", monthKey)
           .maybeSingle();
         if (error) throw error;
-        if (data && data.data && monthKey === currentMonthKey) {
+        if (requestUserId !== currentUserId || monthKey !== currentMonthKey) return;
+        if (data && data.data) {
           state = data.data;
           saveLocal(monthKey, state);
           renderAll();
@@ -964,23 +976,31 @@
     }
 
     function schedulePushToSupabase(monthKey, data) {
+      if (!currentUserId) return;
+      const requestUserId = currentUserId;
       saveLocal(monthKey, data);
       if (!sb) { setSyncBadge("local", "Local Only"); return; }
       setSyncBadge("syncing", "Saving…");
       clearTimeout(syncTimer);
       syncTimer = setTimeout(async () => {
+        if (requestUserId !== currentUserId) return;
         try {
           const { error } = await sb
             .from("monthly_plans")
             .upsert(
-              { month_key: monthKey, data, updated_at: new Date().toISOString() },
-              { onConflict: "month_key" }
+              {
+                user_id: requestUserId,
+                month_key: monthKey,
+                data,
+                updated_at: new Date().toISOString()
+              },
+              { onConflict: "user_id,month_key" }
             );
           if (error) throw error;
-          setSyncBadge("synced", "Synced");
+          if (requestUserId === currentUserId) setSyncBadge("synced", "Synced");
         } catch (e) {
           console.warn("Supabase push failed:", e.message || e);
-          setSyncBadge("local", "Local Only");
+          if (requestUserId === currentUserId) setSyncBadge("local", "Local Only");
         }
       }, 600);
     }
@@ -1007,7 +1027,6 @@
 
       const mainLeft = income - transfer - invDone - billsPaid;
 
-      // Top KPIs
       document.getElementById("kpiInvested").textContent = fmt(invDone);
       document.getElementById("kpiInvestedSub").textContent = `of ${fmt(invPlanned)} planned`;
       document.getElementById("kpiPrimaryPaid").textContent = fmt(billsPaid);
@@ -1019,7 +1038,6 @@
       kpiMain.textContent = fmt(mainLeft);
       kpiMain.className = `val ${mainLeft >= 0 ? "green" : "red"}`;
 
-      // Savings Pool Progress
       const pct = transfer > 0 ? Math.min(100, Math.round((utilSpent / transfer) * 100)) : (utilSpent > 0 ? 100 : 0);
       document.getElementById("utilProgressLabel").textContent = `${fmt(utilSpent)} spent of ${fmt(transfer)} pool (${pct}%)`;
       const utilRemLabel = document.getElementById("utilRemainingLabel");
@@ -1029,7 +1047,6 @@
       fill.style.width = `${pct}%`;
       fill.style.background = utilLeft < 0 ? "var(--red)" : pct > 80 ? "var(--amber)" : "var(--accent)";
 
-      // Final Balances
       const mainCard = document.getElementById("mainBalanceCard");
       const mainVal = document.getElementById("mainClosingVal");
       mainVal.textContent = fmt(mainLeft);
@@ -1049,7 +1066,6 @@
       document.getElementById("sfSpent").textContent = fmt(utilSpent);
       document.getElementById("sfPending").textContent = fmt(utilPending);
 
-      // Chart
       const chartData = [invDone, billsPaid, utilSpent, Math.max(0, mainLeft)];
       if (chartInstance) {
         chartInstance.data.datasets[0].data = chartData;
@@ -1082,7 +1098,6 @@
     }
 
     function renderTables() {
-      // A. Investments
       const invBody = document.getElementById("invBody");
       invBody.innerHTML = "";
       state.investments.forEach((item, idx) => {
@@ -1097,7 +1112,6 @@
         invBody.appendChild(tr);
       });
 
-      // B. Utilities
       const utilBody = document.getElementById("utilBody");
       utilBody.innerHTML = "";
       state.utilities.forEach((item, idx) => {
@@ -1112,7 +1126,6 @@
         utilBody.appendChild(tr);
       });
 
-      // C. Bills
       const billBody = document.getElementById("billBody");
       billBody.innerHTML = "";
       state.bills.forEach((item, idx) => {
@@ -1168,7 +1181,6 @@
       if (i < MONTHS.length - 1) switchMonth(MONTHS[i + 1].key);
     });
 
-    // Bidirectional Sliders (no re-render of inputs while typing)
     document.getElementById("incomeSlider").addEventListener("input", (e) => {
       state.income = Number(e.target.value) || 0;
       document.getElementById("incomeInput").value = state.income;
@@ -1190,7 +1202,6 @@
       commit();
     });
 
-    // Delegated table edits / toggles / deletes
     document.body.addEventListener("input", (e) => {
       const t = e.target;
       if (t.dataset && t.dataset.sec) {
@@ -1215,7 +1226,6 @@
       }
     });
 
-    // Add buttons & presets
     document.getElementById("addInvBtn").addEventListener("click", () => {
       state.investments.push({ id: uid(), name: "New Fund / Stock", planned: 5000, actual: 5000, done: false });
       renderTables(); commit();
@@ -1236,7 +1246,6 @@
       state.investments = presetSafeGoal(); renderTables(); commit();
     });
 
-    // Filter pills
     document.querySelectorAll("[data-filter]").forEach(btn => {
       btn.addEventListener("click", () => {
         billFilter = btn.dataset.filter;
@@ -1246,10 +1255,8 @@
       });
     });
 
-    // Manual sync badge click
     document.getElementById("syncBadge").addEventListener("click", () => pullFromSupabase(currentMonthKey));
 
-    // Theme toggle
     document.getElementById("themeBtn").addEventListener("click", () => {
       const root = document.documentElement;
       const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
@@ -1260,7 +1267,6 @@
       }
     });
 
-    // Exports
     function download(filename, content, type) {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([content], { type }));
