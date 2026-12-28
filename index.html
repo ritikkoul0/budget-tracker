@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monthly Investment & Expense Tracker (2026–2029)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-2: #1b2742;
+      --border: #263554;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --purple: #a78bfa;
+      --radius: 14px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #0284c7;
+      --green: #16a34a;
+      --green-bg: rgba(22, 163, 74, 0.12);
+      --amber: #d97706;
+      --amber-bg: rgba(217, 119, 6, 0.12);
+      --red: #dc2626;
+      --red-bg: rgba(220, 38, 38, 0.12);
+      --purple: #7c3aed;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+      min-height: 100vh;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Auth / Login Screen */
+    .auth-screen {
+      min-height: calc(100vh - 40px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 36px 28px;
+      box-shadow: var(--shadow);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .auth-icon {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto;
+      border-radius: 14px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      font-size: 1.5rem;
+      font-weight: 800;
+    }
+    .auth-card h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .auth-card p {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .google-btn {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+    .google-btn:hover {
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+      transform: translateY(-1px);
+    }
+    .google-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .auth-error {
+      background: var(--red-bg);
+      color: var(--red);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      text-align: left;
+    }
+    .auth-note {
+      font-size: 0.78rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: var(--shadow);
+    }
+    .brand { display: flex; flex-direction: column; gap: 2px; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand span { font-size: 0.82rem; color: var(--muted); }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px 4px 4px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .user-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--border);
+    }
+
+    .month-nav {
+      display: flex;
+      align-items: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .month-nav button {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      padding: 8px 12px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .month-nav button:hover { background: rgba(148, 163, 184, 0.15); }
+    .month-nav select {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 8px 6px;
+      outline: none;
+      cursor: pointer;
+    }
+    .month-nav select option { background: var(--surface); color: var(--text); }
+
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .sync-badge.synced { color: var(--green); border-color: rgba(34, 197, 94, 0.4); background: var(--green-bg); }
+    .sync-badge.synced .sync-dot { background: var(--green); }
+    .sync-badge.syncing { color: var(--amber); border-color: rgba(245, 158, 11, 0.4); background: var(--amber-bg); }
+    .sync-badge.syncing .sync-dot { background: var(--amber); }
+    .sync-badge.local { color: var(--amber); border-color: rgba(245, 158, 11, 0.4); background: var(--amber-bg); }
+    .sync-badge.local .sync-dot { background: var(--amber); }
+
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-primary {
+      background: var(--accent);
+      color: #0b1120;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover { opacity: 0.9; color: #0b1120; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; border-radius: 8px; }
+    .btn-danger:hover { border-color: var(--red); color: var(--red); }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .card-title h2 { font-size: 1.05rem; font-weight: 700; }
+    .card-title .subtitle { font-size: 0.82rem; color: var(--muted); }
+
+    /* Sliders */
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .slider-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .slider-head label { font-size: 0.88rem; font-weight: 600; color: var(--muted); }
+    .num-input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      width: 140px;
+      text-align: right;
+      outline: none;
+    }
+    .num-input:focus { border-color: var(--accent); }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .slider-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Overview Grid */
+    .overview-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 860px) {
+      .overview-grid { grid-template-columns: 1fr; }
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    @media (max-width: 520px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .kpi .label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    .kpi .val { font-size: 1.45rem; font-weight: 800; margin-top: 6px; letter-spacing: -0.02em; }
+    .kpi .sub { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    .val.green { color: var(--green); }
+    .val.amber { color: var(--amber); }
+    .val.red { color: var(--red); }
+    .val.accent { color: var(--accent); }
+    .val.purple { color: var(--purple); }
+
+    .chart-wrap {
+      position: relative;
+      height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Progress Bar */
+    .progress-wrap {
+      margin-bottom: 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+    .progress-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .progress-track {
+      height: 10px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    /* Pills & Presets */
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .pill.active, .pill:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 580px; }
+    th, td {
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      font-size: 0.88rem;
+      vertical-align: middle;
+    }
+    th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+
+    .cell-input {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      padding: 5px 7px;
+      border-radius: 7px;
+      font-size: 0.88rem;
+      width: 100%;
+      outline: none;
+    }
+    .cell-input:hover { border-color: var(--border); }
+    .cell-input:focus { border-color: var(--accent); background: var(--surface-2); }
+    .cell-num { text-align: right; max-width: 120px; font-weight: 600; }
+
+    .status-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: 0.15s ease;
+    }
+    .status-btn.pending { background: var(--amber-bg); color: var(--amber); border-color: rgba(245, 158, 11, 0.35); }
+    .status-btn.done { background: var(--green-bg); color: var(--green); border-color: rgba(34, 197, 94, 0.35); }
+
+    .del-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .del-btn:hover { color: var(--red); background: var(--red-bg); }
+
+    /* Final Account Balances */
+    .balances-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+    }
+    .balance-card {
+      background: var(--surface-2);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .balance-card.surplus { border-color: rgba(34, 197, 94, 0.5); }
+    .balance-card.deficit { border-color: rgba(239, 68, 68, 0.5); }
+    .balance-card .b-title { font-size: 0.9rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .balance-card .b-amount { font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; }
+    .balance-card .b-formula {
+      font-size: 0.82rem;
+      color: var(--muted);
+      border-top: 1px dashed var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .balance-row { display: flex; justify-content: space-between; }
+
+    .cat-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .cat-tag.cc { color: var(--purple); border-color: rgba(167, 139, 250, 0.35); background: rgba(167, 139, 250, 0.12); }
+    .cat-tag.primary { color: var(--accent); border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.12); }
+  </style>
+</head>
+<body>
+
+  <!-- Google SSO Login Gate -->
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-icon">₹</div>
+      <div>
+        <h1>Monthly Investment & Expense Tracker</h1>
+        <p style="margin-top:6px;">Sign in with your Google account to access your 2026–2029 dashboard and Supabase sync.</p>
+      </div>
+
+      <button id="googleLoginBtn" class="google-btn" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+        </svg>
+        <span id="googleLoginText">Continue with Google</span>
+      </button>
+
+      <div id="authError" class="auth-error hidden"></div>
+
+      <div class="auth-note">
+        Protected by Google SSO only · Powered by Supabase Auth
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App (Hidden until authenticated) -->
+  <div id="appContainer" class="container hidden">
+    <header>
+      <div class="brand">
+        <h1>Monthly Investment & Expense Tracker</h1>
+        <span>India (₹) · Main Account + Dedicated Savings (Utility) Pool · 2026–2029</span>
+      </div>
+      <div class="header-controls">
+        <div class="month-nav">
+          <button id="prevMonthBtn" title="Previous Month">&lt;</button>
+          <select id="monthSelect" aria-label="Select Month"></select>
+          <button id="nextMonthBtn" title="Next Month">&gt;</button>
+        </div>
+        <div id="syncBadge" class="sync-badge" title="Click to pull latest from Supabase">
+          <span class="sync-dot"></span>
+          <span id="syncText">Connecting…</span>
+        </div>
+        <button id="exportCsvBtn" class="btn">Export CSV</button>
+        <button id="exportJsonBtn" class="btn">Export JSON</button>
+        <button id="themeBtn" class="btn" title="Toggle Dark/Light Theme">Theme</button>
+        <div id="userChip" class="user-chip hidden">
+          <img id="userAvatar" class="user-avatar" alt="" />
+          <span id="userEmail"></span>
+        </div>
+        <button id="signOutBtn" class="btn btn-danger">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- Adjustment Bars -->
+    <section class="card">
+      <div class="card-title">
+        <h2>Monthly Cash Flow Setup</h2>
+        <span class="subtitle">Adjust sliders or type exact amounts — updates everything live</span>
+      </div>
+      <div class="sliders-grid">
+        <div class="slider-box">
+          <div class="slider-head">
+            <label for="incomeInput">Net Monthly Income (Main Account)</label>
+            <input id="incomeInput" type="number" class="num-input" min="0" step="1000" />
+          </div>
+          <input id="incomeSlider" type="range" min="30000" max="500000" step="1000" />
+          <div class="slider-meta"><span>₹30,000</span><span>₹5,00,000</span></div>
+        </div>
+        <div class="slider-box">
+          <div class="slider-head">
+            <label for="savingsInput">Savings (Utility) Account Transfer</label>
+            <input id="savingsInput" type="number" class="num-input" min="0" step="500" />
+          </div>
+          <input id="savingsSlider" type="range" min="0" max="100000" step="500" />
+          <div class="slider-meta"><span>₹0</span><span>₹1,00,000</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI + Chart -->
+    <section class="overview-grid">
+      <div class="card">
+        <div class="card-title">
+          <h2>Monthly Snapshot</h2>
+          <span class="subtitle" id="snapshotSubtitle">December 2026</span>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="label">Investments (Marked)</div>
+            <div class="val green" id="kpiInvested">₹0</div>
+            <div class="sub" id="kpiInvestedSub">of ₹0 planned</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Credit Card & Primary Bills (Paid)</div>
+            <div class="val purple" id="kpiPrimaryPaid">₹0</div>
+            <div class="sub" id="kpiPrimaryPaidSub">of ₹0 planned</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Savings (Utility) Spent</div>
+            <div class="val amber" id="kpiUtilitySpent">₹0</div>
+            <div class="sub" id="kpiUtilitySpentSub">of ₹30,000 pool</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Main Account Remaining</div>
+            <div class="val accent" id="kpiMainLeft">₹0</div>
+            <div class="sub">Income − Transfer − Invested − Paid</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <h2>Cash Flow Allocation</h2>
+          <span class="subtitle">Actual outflow vs leftover</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="flowChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section A: Investments -->
+    <section class="card">
+      <div class="card-title">
+        <div>
+          <h2>A. Investments (Paid from Main Account)</h2>
+          <span class="subtitle">Click Pending / Invested as SIPs or lump sums go through</span>
+        </div>
+        <div class="pills">
+          <button class="pill" id="preset5FundBtn">5-Fund Direct Growth SIP</button>
+          <button class="pill" id="presetSafeBtn">1-Year Safe Goal Plan</button>
+          <button class="btn btn-primary btn-sm" id="addInvBtn">+ Add Investment</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fund / Asset</th>
+              <th style="text-align:right">Planned (₹)</th>
+              <th style="text-align:right">Actual (₹)</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="invBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section B: Savings (Utility) Account Pool -->
+    <section class="card">
+      <div class="card-title">
+        <div>
+          <h2>B. Savings (Utility) Account Pool</h2>
+          <span class="subtitle">Everyday utilities, fuel, groceries, and living expenses drawn from this account</span>
+        </div>
+        <button class="btn btn-primary btn-sm" id="addUtilBtn">+ Add Utility Item</button>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-head">
+          <span id="utilProgressLabel">₹0 spent of ₹30,000 pool</span>
+          <span id="utilRemainingLabel">Remaining: ₹30,000</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="utilProgressFill" style="width: 0%"></div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Expense Item</th>
+              <th style="text-align:right">Planned (₹)</th>
+              <th style="text-align:right">Actual (₹)</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="utilBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section C: Credit Card & Primary Account Bills -->
+    <section class="card">
+      <div class="card-title">
+        <div>
+          <h2>C. Credit Card & Primary Account Bills</h2>
+          <span class="subtitle">Paid directly from your Main Account (separate from the ₹30,000 savings pool)</span>
+        </div>
+        <div class="pills">
+          <button class="pill active" data-filter="all">All</button>
+          <button class="pill" data-filter="Credit Card">Credit Card</button>
+          <button class="pill" data-filter="Primary Bill">Primary Bill</button>
+          <button class="btn btn-primary btn-sm" id="addBillBtn">+ Add Bill</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Bill / Card</th>
+              <th>Category</th>
+              <th style="text-align:right">Planned (₹)</th>
+              <th style="text-align:right">Actual (₹)</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="billBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- End-of-Month Account Balances -->
+    <section class="card">
+      <div class="card-title">
+        <h2>End-of-Month Account Balances</h2>
+        <span class="subtitle">Live closing balances based on items marked Invested / Paid</span>
+      </div>
+      <div class="balances-grid">
+        <div class="balance-card" id="mainBalanceCard">
+          <div class="b-title">Main Account Remaining</div>
+          <div class="b-amount" id="mainClosingVal">₹0</div>
+          <div class="b-formula">
+            <div class="balance-row"><span>Starting Net Income</span><span id="mfIncome">₹0</span></div>
+            <div class="balance-row"><span>− Transfer to Savings (Utility)</span><span id="mfTransfer">₹0</span></div>
+            <div class="balance-row"><span>− Investments (Marked Invested)</span><span id="mfInvested">₹0</span></div>
+            <div class="balance-row"><span>− Credit Card & Primary Bills (Paid)</span><span id="mfBills">₹0</span></div>
+          </div>
+        </div>
+        <div class="balance-card" id="savingsBalanceCard">
+          <div class="b-title">Savings (Utility) Account Remaining</div>
+          <div class="b-amount" id="savingsClosingVal">₹0</div>
+          <div class="b-formula">
+            <div class="balance-row"><span>Monthly Savings Transfer Pool</span><span id="sfPool">₹0</span></div>
+            <div class="balance-row"><span>− Utilities, Fuel & Living (Paid)</span><span id="sfSpent">₹0</span></div>
+            <div class="balance-row"><span>Pending (Planned, Not Paid Yet)</span><span id="sfPending">₹0</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // --- Supabase Config (Publishable Key ONLY) ---
+    const SUPABASE_URL = "https://kjklxjxnabpeygmwrqgi.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_caVIxngld6j-jEmrFZBhJA_oUreCLSC";
+    let sb = null;
+    try {
+      if (window.supabase && SUPABASE_URL && SUPABASE_KEY) {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      }
+    } catch (e) {
+      console.warn("Supabase init failed:", e);
+    }
+
+    // --- Auth UI Helpers ---
+    const authScreen = document.getElementById("authScreen");
+    const appContainer = document.getElementById("appContainer");
+    const googleLoginBtn = document.getElementById("googleLoginBtn");
+    const googleLoginText = document.getElementById("googleLoginText");
+    const authError = document.getElementById("authError");
+    const userChip = document.getElementById("userChip");
+    const userAvatar = document.getElementById("userAvatar");
+    const userEmail = document.getElementById("userEmail");
+    let appBooted = false;
+
+    function showAuthError(msg) {
+      authError.textContent = msg;
+      authError.classList.remove("hidden");
+    }
+
+    function clearAuthError() {
+      authError.textContent = "";
+      authError.classList.add("hidden");
+    }
+
+    function showLoginScreen() {
+      appContainer.classList.add("hidden");
+      authScreen.classList.remove("hidden");
+      userChip.classList.add("hidden");
+      googleLoginBtn.disabled = false;
+      googleLoginText.textContent = "Continue with Google";
+    }
+
+    function showAppForUser(user) {
+      authScreen.classList.add("hidden");
+      appContainer.classList.remove("hidden");
+      if (user) {
+        userEmail.textContent = user.email || "Google User";
+        if (user.user_metadata && user.user_metadata.avatar_url) {
+          userAvatar.src = user.user_metadata.avatar_url;
+          userAvatar.style.display = "block";
+        } else {
+          userAvatar.style.display = "none";
+        }
+        userChip.classList.remove("hidden");
+      }
+      if (!appBooted) {
+        appBooted = true;
+        switchMonth(currentMonthKey);
+      } else {
+        pullFromSupabase(currentMonthKey);
+      }
+    }
+
+    googleLoginBtn.addEventListener("click", async () => {
+      clearAuthError();
+      if (!sb) {
+        showAuthError("Supabase client failed to initialize.");
+        return;
+      }
+      googleLoginBtn.disabled = true;
+      googleLoginText.textContent = "Redirecting to Google…";
+      try {
+        const redirectTo = window.location.origin + window.location.pathname;
+        const { error } = await sb.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo,
+            queryParams: { prompt: "select_account" }
+          }
+        });
+        if (error) throw error;
+      } catch (e) {
+        showAuthError(e.message || "Google sign-in failed. Ensure Google OAuth is enabled in Supabase.");
+        googleLoginBtn.disabled = false;
+        googleLoginText.textContent = "Continue with Google";
+      }
+    });
+
+    document.getElementById("signOutBtn").addEventListener("click", async () => {
+      if (!sb) return;
+      await sb.auth.signOut();
+      showLoginScreen();
+    });
+
+    // --- 48 Months: January 2026 to December 2029 ---
+    const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    const MONTHS = [];
+    for (let y = 2026; y <= 2029; y++) {
+      for (let m = 0; m < 12; m++) {
+        MONTHS.push({
+          key: `${y}-${String(m + 1).padStart(2, "0")}`,
+          label: `${MONTH_NAMES[m]} ${y}`
+        });
+      }
+    }
+
+    let currentMonthKey = "2026-12";
+    let billFilter = "all";
+    let chartInstance = null;
+    let syncTimer = null;
+
+    const uid = () => Math.random().toString(36).slice(2, 9);
+    const fmt = (n) => "₹" + Math.round(Number(n) || 0).toLocaleString("en-IN");
+
+    function preset5Fund() {
+      return [
+        { id: uid(), name: "Quant Multi Asset Allocation Direct Growth", planned: 10000, actual: 10000, done: false },
+        { id: uid(), name: "ICICI Prudential Commodities Direct Growth", planned: 8000, actual: 8000, done: false },
+        { id: uid(), name: "HDFC Flexi Cap Direct Growth", planned: 12000, actual: 12000, done: false },
+        { id: uid(), name: "HSBC Midcap Direct Growth", planned: 10000, actual: 10000, done: false },
+        { id: uid(), name: "Motilal Oswal Nifty 500 Index Direct Growth", planned: 10000, actual: 10000, done: false }
+      ];
+    }
+
+    function presetSafeGoal() {
+      return [
+        { id: uid(), name: "Invesco India Arbitrage Fund Direct Growth", planned: 30000, actual: 30000, done: false },
+        { id: uid(), name: "Aditya Birla Sun Life Liquid Fund Direct Growth", planned: 20000, actual: 20000, done: false }
+      ];
+    }
+
+    function defaultState() {
+      return {
+        income: 150000,
+        savingsTransfer: 30000,
+        investments: preset5Fund(),
+        utilities: [
+          { id: uid(), name: "Electricity, Broadband & Mobile Bills", planned: 4000, actual: 4000, done: false },
+          { id: uid(), name: "Fuel & Commute (Hunter 350)", planned: 3500, actual: 3500, done: false },
+          { id: uid(), name: "Groceries, Dairy & Daily Food", planned: 10000, actual: 10000, done: false },
+          { id: uid(), name: "Dining, Gym & Misc.", planned: 7500, actual: 7500, done: false },
+          { id: uid(), name: "Buffer / Unexpected Repairs", planned: 5000, actual: 5000, done: false }
+        ],
+        bills: [
+          { id: uid(), name: "Swiggy HDFC Bank Credit Card", category: "Credit Card", planned: 12000, actual: 12000, done: false },
+          { id: uid(), name: "Other Credit Card / Shopping Spends", category: "Credit Card", planned: 8000, actual: 8000, done: false },
+          { id: uid(), name: "House Rent / Maintenance", category: "Primary Bill", planned: 25000, actual: 25000, done: false }
+        ]
+      };
+    }
+
+    let state = defaultState();
+
+    // --- Storage & Supabase Sync ---
+    const lsKey = (k) => `fin_tracker_v2_${k}`;
+
+    function setSyncBadge(mode, text) {
+      const badge = document.getElementById("syncBadge");
+      const label = document.getElementById("syncText");
+      badge.className = `sync-badge ${mode}`;
+      label.textContent = text;
+    }
+
+    function loadLocal(monthKey) {
+      try {
+        const raw = localStorage.getItem(lsKey(monthKey));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") return parsed;
+        }
+      } catch (e) {}
+      return defaultState();
+    }
+
+    function saveLocal(monthKey, data) {
+      localStorage.setItem(lsKey(monthKey), JSON.stringify(data));
+    }
+
+    async function pullFromSupabase(monthKey) {
+      if (!sb) { setSyncBadge("local", "Local Only"); return; }
+      setSyncBadge("syncing", "Syncing…");
+      try {
+        const { data, error } = await sb
+          .from("monthly_plans")
+          .select("data, updated_at")
+          .eq("month_key", monthKey)
+          .maybeSingle();
+        if (error) throw error;
+        if (data && data.data && monthKey === currentMonthKey) {
+          state = data.data;
+          saveLocal(monthKey, state);
+          renderAll();
+        }
+        setSyncBadge("synced", "Synced");
+      } catch (e) {
+        console.warn("Supabase pull skipped:", e.message || e);
+        setSyncBadge("local", "Local Only");
+      }
+    }
+
+    function schedulePushToSupabase(monthKey, data) {
+      saveLocal(monthKey, data);
+      if (!sb) { setSyncBadge("local", "Local Only"); return; }
+      setSyncBadge("syncing", "Saving…");
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(async () => {
+        try {
+          const { error } = await sb
+            .from("monthly_plans")
+            .upsert(
+              { month_key: monthKey, data, updated_at: new Date().toISOString() },
+              { onConflict: "month_key" }
+            );
+          if (error) throw error;
+          setSyncBadge("synced", "Synced");
+        } catch (e) {
+          console.warn("Supabase push failed:", e.message || e);
+          setSyncBadge("local", "Local Only");
+        }
+      }, 600);
+    }
+
+    function commit() {
+      updateMetricsAndChart();
+      schedulePushToSupabase(currentMonthKey, state);
+    }
+
+    // --- Calculations & UI ---
+    function updateMetricsAndChart() {
+      const income = Number(state.income) || 0;
+      const transfer = Number(state.savingsTransfer) || 0;
+
+      const invPlanned = state.investments.reduce((s, x) => s + (Number(x.planned) || 0), 0);
+      const invDone = state.investments.filter(x => x.done).reduce((s, x) => s + (Number(x.actual) || 0), 0);
+
+      const utilSpent = state.utilities.filter(x => x.done).reduce((s, x) => s + (Number(x.actual) || 0), 0);
+      const utilPending = state.utilities.filter(x => !x.done).reduce((s, x) => s + (Number(x.planned) || 0), 0);
+      const utilLeft = transfer - utilSpent;
+
+      const billsPlanned = state.bills.reduce((s, x) => s + (Number(x.planned) || 0), 0);
+      const billsPaid = state.bills.filter(x => x.done).reduce((s, x) => s + (Number(x.actual) || 0), 0);
+
+      const mainLeft = income - transfer - invDone - billsPaid;
+
+      // Top KPIs
+      document.getElementById("kpiInvested").textContent = fmt(invDone);
+      document.getElementById("kpiInvestedSub").textContent = `of ${fmt(invPlanned)} planned`;
+      document.getElementById("kpiPrimaryPaid").textContent = fmt(billsPaid);
+      document.getElementById("kpiPrimaryPaidSub").textContent = `of ${fmt(billsPlanned)} planned`;
+      document.getElementById("kpiUtilitySpent").textContent = fmt(utilSpent);
+      document.getElementById("kpiUtilitySpentSub").textContent = `of ${fmt(transfer)} pool`;
+
+      const kpiMain = document.getElementById("kpiMainLeft");
+      kpiMain.textContent = fmt(mainLeft);
+      kpiMain.className = `val ${mainLeft >= 0 ? "green" : "red"}`;
+
+      // Savings Pool Progress
+      const pct = transfer > 0 ? Math.min(100, Math.round((utilSpent / transfer) * 100)) : (utilSpent > 0 ? 100 : 0);
+      document.getElementById("utilProgressLabel").textContent = `${fmt(utilSpent)} spent of ${fmt(transfer)} pool (${pct}%)`;
+      const utilRemLabel = document.getElementById("utilRemainingLabel");
+      utilRemLabel.textContent = `Remaining: ${fmt(utilLeft)}`;
+      utilRemLabel.style.color = utilLeft >= 0 ? "var(--green)" : "var(--red)";
+      const fill = document.getElementById("utilProgressFill");
+      fill.style.width = `${pct}%`;
+      fill.style.background = utilLeft < 0 ? "var(--red)" : pct > 80 ? "var(--amber)" : "var(--accent)";
+
+      // Final Balances
+      const mainCard = document.getElementById("mainBalanceCard");
+      const mainVal = document.getElementById("mainClosingVal");
+      mainVal.textContent = fmt(mainLeft);
+      mainVal.style.color = mainLeft >= 0 ? "var(--green)" : "var(--red)";
+      mainCard.className = `balance-card ${mainLeft >= 0 ? "surplus" : "deficit"}`;
+      document.getElementById("mfIncome").textContent = fmt(income);
+      document.getElementById("mfTransfer").textContent = fmt(transfer);
+      document.getElementById("mfInvested").textContent = fmt(invDone);
+      document.getElementById("mfBills").textContent = fmt(billsPaid);
+
+      const savCard = document.getElementById("savingsBalanceCard");
+      const savVal = document.getElementById("savingsClosingVal");
+      savVal.textContent = fmt(utilLeft);
+      savVal.style.color = utilLeft >= 0 ? "var(--green)" : "var(--red)";
+      savCard.className = `balance-card ${utilLeft >= 0 ? "surplus" : "deficit"}`;
+      document.getElementById("sfPool").textContent = fmt(transfer);
+      document.getElementById("sfSpent").textContent = fmt(utilSpent);
+      document.getElementById("sfPending").textContent = fmt(utilPending);
+
+      // Chart
+      const chartData = [invDone, billsPaid, utilSpent, Math.max(0, mainLeft)];
+      if (chartInstance) {
+        chartInstance.data.datasets[0].data = chartData;
+        chartInstance.update();
+      } else {
+        const ctx = document.getElementById("flowChart").getContext("2d");
+        chartInstance = new Chart(ctx, {
+          type: "doughnut",
+          data: {
+            labels: ["Investments", "Credit Card & Primary Bills", "Savings (Utility) Spent", "Main Account Left"],
+            datasets: [{
+              data: chartData,
+              backgroundColor: ["#22c55e", "#a78bfa", "#f59e0b", "#38bdf8"],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "65%",
+            plugins: {
+              legend: {
+                position: "bottom",
+                labels: { color: getComputedStyle(document.documentElement).getPropertyValue("--muted").trim(), boxWidth: 12, font: { size: 11 } }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    function renderTables() {
+      // A. Investments
+      const invBody = document.getElementById("invBody");
+      invBody.innerHTML = "";
+      state.investments.forEach((item, idx) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input class="cell-input" value="${item.name.replace(/"/g, '&quot;')}" data-sec="investments" data-idx="${idx}" data-field="name" /></td>
+          <td style="text-align:right"><input type="number" class="cell-input cell-num" value="${item.planned}" data-sec="investments" data-idx="${idx}" data-field="planned" /></td>
+          <td style="text-align:right"><input type="number" class="cell-input cell-num" value="${item.actual}" data-sec="investments" data-idx="${idx}" data-field="actual" /></td>
+          <td><button class="status-btn ${item.done ? "done" : "pending"}" data-toggle="investments" data-idx="${idx}">${item.done ? "Invested" : "Pending"}</button></td>
+          <td><button class="del-btn" data-del="investments" data-idx="${idx}" title="Delete">&times;</button></td>
+        `;
+        invBody.appendChild(tr);
+      });
+
+      // B. Utilities
+      const utilBody = document.getElementById("utilBody");
+      utilBody.innerHTML = "";
+      state.utilities.forEach((item, idx) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input class="cell-input" value="${item.name.replace(/"/g, '&quot;')}" data-sec="utilities" data-idx="${idx}" data-field="name" /></td>
+          <td style="text-align:right"><input type="number" class="cell-input cell-num" value="${item.planned}" data-sec="utilities" data-idx="${idx}" data-field="planned" /></td>
+          <td style="text-align:right"><input type="number" class="cell-input cell-num" value="${item.actual}" data-sec="utilities" data-idx="${idx}" data-field="actual" /></td>
+          <td><button class="status-btn ${item.done ? "done" : "pending"}" data-toggle="utilities" data-idx="${idx}">${item.done ? "Paid" : "Pending"}</button></td>
+          <td><button class="del-btn" data-del="utilities" data-idx="${idx}" title="Delete">&times;</button></td>
+        `;
+        utilBody.appendChild(tr);
+      });
+
+      // C. Bills
+      const billBody = document.getElementById("billBody");
+      billBody.innerHTML = "";
+      state.bills.forEach((item, idx) => {
+        if (billFilter !== "all" && item.category !== billFilter) return;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input class="cell-input" value="${item.name.replace(/"/g, '&quot;')}" data-sec="bills" data-idx="${idx}" data-field="name" /></td>
+          <td><span class="cat-tag ${item.category === "Credit Card" ? "cc" : "primary"}">${item.category}</span></td>
+          <td style="text-align:right"><input type="number" class="cell-input cell-num" value="${item.planned}" data-sec="bills" data-idx="${idx}" data-field="planned" /></td>
+          <td style="text-align:right"><input type="number" class="cell-input cell-num" value="${item.actual}" data-sec="bills" data-idx="${idx}" data-field="actual" /></td>
+          <td><button class="status-btn ${item.done ? "done" : "pending"}" data-toggle="bills" data-idx="${idx}">${item.done ? "Paid" : "Pending"}</button></td>
+          <td><button class="del-btn" data-del="bills" data-idx="${idx}" title="Delete">&times;</button></td>
+        `;
+        billBody.appendChild(tr);
+      });
+    }
+
+    function renderAll() {
+      const m = MONTHS.find(x => x.key === currentMonthKey);
+      document.getElementById("snapshotSubtitle").textContent = m ? m.label : currentMonthKey;
+      document.getElementById("monthSelect").value = currentMonthKey;
+      document.getElementById("incomeInput").value = state.income;
+      document.getElementById("incomeSlider").value = Math.min(500000, Math.max(30000, state.income));
+      document.getElementById("savingsInput").value = state.savingsTransfer;
+      document.getElementById("savingsSlider").value = Math.min(100000, Math.max(0, state.savingsTransfer));
+      renderTables();
+      updateMetricsAndChart();
+    }
+
+    // --- Event Listeners ---
+    const monthSelect = document.getElementById("monthSelect");
+    MONTHS.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m.key;
+      opt.textContent = m.label;
+      monthSelect.appendChild(opt);
+    });
+
+    function switchMonth(key) {
+      currentMonthKey = key;
+      state = loadLocal(key);
+      renderAll();
+      pullFromSupabase(key);
+    }
+
+    monthSelect.addEventListener("change", (e) => switchMonth(e.target.value));
+    document.getElementById("prevMonthBtn").addEventListener("click", () => {
+      const i = MONTHS.findIndex(x => x.key === currentMonthKey);
+      if (i > 0) switchMonth(MONTHS[i - 1].key);
+    });
+    document.getElementById("nextMonthBtn").addEventListener("click", () => {
+      const i = MONTHS.findIndex(x => x.key === currentMonthKey);
+      if (i < MONTHS.length - 1) switchMonth(MONTHS[i + 1].key);
+    });
+
+    // Bidirectional Sliders (no re-render of inputs while typing)
+    document.getElementById("incomeSlider").addEventListener("input", (e) => {
+      state.income = Number(e.target.value) || 0;
+      document.getElementById("incomeInput").value = state.income;
+      commit();
+    });
+    document.getElementById("incomeInput").addEventListener("input", (e) => {
+      state.income = Number(e.target.value) || 0;
+      document.getElementById("incomeSlider").value = Math.min(500000, Math.max(30000, state.income));
+      commit();
+    });
+    document.getElementById("savingsSlider").addEventListener("input", (e) => {
+      state.savingsTransfer = Number(e.target.value) || 0;
+      document.getElementById("savingsInput").value = state.savingsTransfer;
+      commit();
+    });
+    document.getElementById("savingsInput").addEventListener("input", (e) => {
+      state.savingsTransfer = Number(e.target.value) || 0;
+      document.getElementById("savingsSlider").value = Math.min(100000, Math.max(0, state.savingsTransfer));
+      commit();
+    });
+
+    // Delegated table edits / toggles / deletes
+    document.body.addEventListener("input", (e) => {
+      const t = e.target;
+      if (t.dataset && t.dataset.sec) {
+        const { sec, idx, field } = t.dataset;
+        state[sec][idx][field] = field === "name" ? t.value : (Number(t.value) || 0);
+        commit();
+      }
+    });
+    document.body.addEventListener("click", (e) => {
+      const t = e.target;
+      if (t.dataset && t.dataset.toggle) {
+        const { toggle, idx } = t.dataset;
+        state[toggle][idx].done = !state[toggle][idx].done;
+        renderTables();
+        commit();
+      }
+      if (t.dataset && t.dataset.del) {
+        const { del, idx } = t.dataset;
+        state[del].splice(Number(idx), 1);
+        renderTables();
+        commit();
+      }
+    });
+
+    // Add buttons & presets
+    document.getElementById("addInvBtn").addEventListener("click", () => {
+      state.investments.push({ id: uid(), name: "New Fund / Stock", planned: 5000, actual: 5000, done: false });
+      renderTables(); commit();
+    });
+    document.getElementById("addUtilBtn").addEventListener("click", () => {
+      state.utilities.push({ id: uid(), name: "New Utility / Expense", planned: 2000, actual: 2000, done: false });
+      renderTables(); commit();
+    });
+    document.getElementById("addBillBtn").addEventListener("click", () => {
+      const cat = billFilter === "Primary Bill" ? "Primary Bill" : "Credit Card";
+      state.bills.push({ id: uid(), name: cat === "Credit Card" ? "New Card Bill" : "New Primary Bill", category: cat, planned: 3000, actual: 3000, done: false });
+      renderTables(); commit();
+    });
+    document.getElementById("preset5FundBtn").addEventListener("click", () => {
+      state.investments = preset5Fund(); renderTables(); commit();
+    });
+    document.getElementById("presetSafeBtn").addEventListener("click", () => {
+      state.investments = presetSafeGoal(); renderTables(); commit();
+    });
+
+    // Filter pills
+    document.querySelectorAll("[data-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        billFilter = btn.dataset.filter;
+        document.querySelectorAll("[data-filter]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderTables();
+      });
+    });
+
+    // Manual sync badge click
+    document.getElementById("syncBadge").addEventListener("click", () => pullFromSupabase(currentMonthKey));
+
+    // Theme toggle
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      const root = document.documentElement;
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      if (chartInstance) {
+        chartInstance.options.plugins.legend.labels.color = getComputedStyle(root).getPropertyValue("--muted").trim();
+        chartInstance.update();
+      }
+    });
+
+    // Exports
+    function download(filename, content, type) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([content], { type }));
+      a.download = filename;
+      a.click();
+    }
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      download(`tracker-${currentMonthKey}.json`, JSON.stringify({ month: currentMonthKey, ...state }, null, 2), "application/json");
+    });
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const rows = [["Section", "Item", "Category", "Planned", "Actual", "Status"]];
+      state.investments.forEach(x => rows.push(["Investment", x.name, "SIP/Asset", x.planned, x.actual, x.done ? "Invested" : "Pending"]));
+      state.utilities.forEach(x => rows.push(["Savings Utility", x.name, "Utility Pool", x.planned, x.actual, x.done ? "Paid" : "Pending"]));
+      state.bills.forEach(x => rows.push(["Primary/CC Bill", x.name, x.category, x.planned, x.actual, x.done ? "Paid" : "Pending"]));
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      download(`tracker-${currentMonthKey}.csv`, csv, "text/csv");
+    });
+
+    // --- Auth Boot ---
+    async function initAuth() {
+      if (!sb) {
+        showAuthError("Supabase client could not be loaded.");
+        return;
+      }
+
+      const { data: { session }, error } = await sb.auth.getSession();
+      if (error) {
+        showAuthError(error.message);
+        showLoginScreen();
+      } else if (session && session.user) {
+        showAppForUser(session.user);
+      } else {
+        showLoginScreen();
+      }
+
+      sb.auth.onAuthStateChange((_event, newSession) => {
+        if (newSession && newSession.user) {
+          showAppForUser(newSession.user);
+        } else {
+          showLoginScreen();
+        }
+      });
+    }
+
+    initAuth();
+  </script>
+</body>
+</html>
