@@ -44,7 +44,7 @@
       --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background: var(--bg);
@@ -614,7 +614,7 @@
           <div class="kpi">
             <div class="label">Credit Card & Primary Bills (Paid)</div>
             <div class="val purple" id="kpiPrimaryPaid">₹0</div>
-            <div class="sub" id="kpiPrimaryPaidSub">of ₹0 planned</div>
+            <div class="sub" id="kpiPrimaryPaidSub">of ₹0 total</div>
           </div>
           <div class="kpi">
             <div class="label">Savings (Utility) Spent</div>
@@ -722,7 +722,6 @@
             <tr>
               <th>Bill / Card</th>
               <th>Category</th>
-              <th style="text-align:right">Planned (₹)</th>
               <th style="text-align:right">Actual (₹)</th>
               <th>Status</th>
               <th></th>
@@ -914,9 +913,9 @@
           { id: uid(), name: "Buffer / Unexpected Repairs", planned: 5000, actual: 5000, done: false }
         ],
         bills: [
-          { id: uid(), name: "Swiggy HDFC Bank Credit Card", category: "Credit Card", planned: 12000, actual: 12000, done: false },
-          { id: uid(), name: "Other Credit Card / Shopping Spends", category: "Credit Card", planned: 8000, actual: 8000, done: false },
-          { id: uid(), name: "House Rent / Maintenance", category: "Primary Bill", planned: 25000, actual: 25000, done: false }
+          { id: uid(), name: "Swiggy HDFC Bank Credit Card", category: "Credit Card", actual: 12000, done: false },
+          { id: uid(), name: "Other Credit Card / Shopping Spends", category: "Credit Card", actual: 8000, done: false },
+          { id: uid(), name: "House Rent / Maintenance", category: "Primary Bill", actual: 25000, done: false }
         ]
       };
     }
@@ -1022,7 +1021,7 @@
       const utilPending = state.utilities.filter(x => !x.done).reduce((s, x) => s + (Number(x.planned) || 0), 0);
       const utilLeft = transfer - utilSpent;
 
-      const billsPlanned = state.bills.reduce((s, x) => s + (Number(x.planned) || 0), 0);
+      const billsTotal = state.bills.reduce((s, x) => s + (Number(x.actual) || 0), 0);
       const billsPaid = state.bills.filter(x => x.done).reduce((s, x) => s + (Number(x.actual) || 0), 0);
 
       const mainLeft = income - transfer - invDone - billsPaid;
@@ -1030,7 +1029,7 @@
       document.getElementById("kpiInvested").textContent = fmt(invDone);
       document.getElementById("kpiInvestedSub").textContent = `of ${fmt(invPlanned)} planned`;
       document.getElementById("kpiPrimaryPaid").textContent = fmt(billsPaid);
-      document.getElementById("kpiPrimaryPaidSub").textContent = `of ${fmt(billsPlanned)} planned`;
+      document.getElementById("kpiPrimaryPaidSub").textContent = `of ${fmt(billsTotal)} total`;
       document.getElementById("kpiUtilitySpent").textContent = fmt(utilSpent);
       document.getElementById("kpiUtilitySpentSub").textContent = `of ${fmt(transfer)} pool`;
 
@@ -1134,7 +1133,6 @@
         tr.innerHTML = `
           <td><input class="cell-input" value="${item.name.replace(/"/g, '&quot;')}" data-sec="bills" data-idx="${idx}" data-field="name" /></td>
           <td><span class="cat-tag ${item.category === "Credit Card" ? "cc" : "primary"}">${item.category}</span></td>
-          <td style="text-align:right"><input type="number" class="cell-input cell-num" value="${item.planned}" data-sec="bills" data-idx="${idx}" data-field="planned" /></td>
           <td style="text-align:right"><input type="number" class="cell-input cell-num" value="${item.actual}" data-sec="bills" data-idx="${idx}" data-field="actual" /></td>
           <td><button class="status-btn ${item.done ? "done" : "pending"}" data-toggle="bills" data-idx="${idx}">${item.done ? "Paid" : "Pending"}</button></td>
           <td><button class="del-btn" data-del="bills" data-idx="${idx}" title="Delete">&times;</button></td>
@@ -1236,7 +1234,7 @@
     });
     document.getElementById("addBillBtn").addEventListener("click", () => {
       const cat = billFilter === "Primary Bill" ? "Primary Bill" : "Credit Card";
-      state.bills.push({ id: uid(), name: cat === "Credit Card" ? "New Card Bill" : "New Primary Bill", category: cat, planned: 3000, actual: 3000, done: false });
+      state.bills.push({ id: uid(), name: cat === "Credit Card" ? "New Card Bill" : "New Primary Bill", category: cat, actual: 3000, done: false });
       renderTables(); commit();
     });
     document.getElementById("preset5FundBtn").addEventListener("click", () => {
@@ -1280,7 +1278,7 @@
       const rows = [["Section", "Item", "Category", "Planned", "Actual", "Status"]];
       state.investments.forEach(x => rows.push(["Investment", x.name, "SIP/Asset", x.planned, x.actual, x.done ? "Invested" : "Pending"]));
       state.utilities.forEach(x => rows.push(["Savings Utility", x.name, "Utility Pool", x.planned, x.actual, x.done ? "Paid" : "Pending"]));
-      state.bills.forEach(x => rows.push(["Primary/CC Bill", x.name, x.category, x.planned, x.actual, x.done ? "Paid" : "Pending"]));
+      state.bills.forEach(x => rows.push(["Primary/CC Bill", x.name, x.category, "", x.actual, x.done ? "Paid" : "Pending"]));
       const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
       download(`tracker-${currentMonthKey}.csv`, csv, "text/csv");
     });
